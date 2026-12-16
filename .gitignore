@@ -50,3 +50,4 @@ app.*.map.json
 # 本地依赖包的原生编译缓存（体积大且可重新生成）
 packages/jpegtran_ffi/android/.cxx/
 packages/jpegtran_ffi/**/build/
+/android/build/
