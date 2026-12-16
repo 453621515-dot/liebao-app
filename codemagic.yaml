@@ -1,0 +1,68 @@
+workflows:
+  ios-testflight:
+    name: iOS 打包并上传 TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      # 在 Codemagic 后台「Team settings → Integrations → Developer Portal」里添加，
+      # 名称与此处保持一致
+      app_store_connect: LiebaoASC
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: fit.liebao.app
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+    scripts:
+      - name: 拉取 Flutter 依赖
+        script: |
+          flutter pub get
+      - name: 生成 iOS 工程配置与 Podfile
+        script: |
+          flutter build ios --config-only --release
+          ( cd ios && pod install --repo-update )
+      - name: 配置签名证书与描述文件
+        script: |
+          keychain initialize
+          app-store-connect fetch-signing-files "fit.liebao.app" \
+            --type IOS_APP_STORE \
+            --create
+          keychain add-certificates
+          xcode-project use-profiles
+      - name: 构建 IPA
+        script: |
+          xcode-project build-ipa \
+            --project ios/Runner.xcodeproj \
+            --scheme Runner
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+
+  ios-unsigned:
+    name: iOS 仅编译验证（不签名、不上传）
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: 拉取 Flutter 依赖
+        script: |
+          flutter pub get
+      - name: 编译（跳过签名）
+        script: |
+          flutter build ios --release --no-codesign
+    artifacts:
+      - build/ios/iphoneos/Runner.app
